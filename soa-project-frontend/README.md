@@ -1,207 +1,255 @@
-# 🎯 CodeLand.io - ReactJS Code Exercise Platform
+# CodeLand.io Frontend
 
-![](./docs/img/banner.png)
+This folder contains the React frontend for CodeLand.io, an online programming exercise platform. The app provides authentication screens, dashboards, exercise solving pages, score history, profile management, public leaderboard views, and admin management screens for users and exercises.
 
-# Nền tảng học lập trình tương tác được xây dựng với React, TypeScript và Chakra UI. Hệ thống quản lý bài tập lập trình với giao diện hiện đại và tính năng đầy đủ.
+![CodeLand.io banner](./docs/img/banner.png)
 
-![](./docs/img/codelandio.PNG)
+## Table Of Contents
 
-## 🚀 Công Nghệ Sử Dụng
+- [Overview](#overview)
+- [Directory Structure](#directory-structure)
+- [Technology Stack](#technology-stack)
+- [Local Development](#local-development)
+- [Environment Variables](#environment-variables)
+- [Available Scripts](#available-scripts)
+- [Routing](#routing)
+- [API Integration](#api-integration)
+- [Authentication](#authentication)
+- [Docker](#docker)
+- [Testing](#testing)
+- [Operational Notes](#operational-notes)
 
-- **React 19.1.0+** với TypeScript 5.8.3+
-- **Vite 7.0.4+** cho development và build
-- **Chakra UI v3** cho component system và theming
-- **TanStack Query** cho server state management
-- **TanStack Router** cho type-safe routing
-- **Monaco Editor** cho code editor
-- **ESLint** cho code quality
+## Overview
 
-## 🎯 Tính Năng Chính
+The frontend is a Vite-powered React single page application. It communicates with the Flask backend through the service layer in `src/services`. Server state is managed with TanStack Query, routing is handled by TanStack Router, and UI components are built with Chakra UI.
 
-### 👥 Quản Lý Người Dùng (Admin)
-- ✅ Danh sách người dùng với phân trang và tìm kiếm
-- ✅ Thêm, sửa, xem chi tiết người dùng
-- ✅ Phân quyền admin và user thường
-- ✅ Thống kê hoạt động người dùng
+Main capabilities:
 
-### 📚 Quản Lý Bài Tập (Admin)
-- ✅ Danh sách bài tập với lọc theo độ khó
-- ✅ Tạo, chỉnh sửa bài tập với test cases động
-- ✅ Xem chi tiết bài tập và solutions
-- ✅ Thống kê bài tập theo độ khó
+- Login, registration, logout, and persistent auth state.
+- User dashboard and score progress summaries.
+- Exercise list and exercise detail pages.
+- Monaco Editor-powered coding UI.
+- Code validation through the backend API.
+- Score submission and score history.
+- User profile and profile image upload.
+- Admin user management.
+- Admin exercise management.
+- Public leaderboard.
+- Light/dark theme support.
 
-### 🔐 Xác Thực & Phân Quyền
-- ✅ Đăng nhập/Đăng ký với JWT
-- ✅ Route protection cho admin
-- ✅ Persistent authentication state
+## Directory Structure
 
-### 🎨 Giao Diện & UX
-- ✅ Dark/Light mode toggle
-- ✅ Responsive design
-- ✅ Loading states và error handling
-- ✅ Toast notifications
-
-## 📁 Cấu Trúc Dự Án
-
+```text
+soa-project-frontend/
+|-- README.md
+|-- package.json
+|-- vite.config.ts
+|-- vitest.config.ts
+|-- tsconfig.json
+|-- docker-compose.frontend.yml
+|-- Dockerfile
+|-- nginx.conf
+|-- swagger.json
+|-- docs/
+|-- public/
+|-- src/
+    |-- App.tsx
+    |-- main.tsx
+    |-- components/
+    |   |-- auth/
+    |   |-- common/
+    |   |-- dashboard/
+    |   |-- exercises/
+    |   |-- forms/
+    |   |-- layout/
+    |   |-- users/
+    |-- contexts/
+    |-- hooks/
+    |   |-- queries/
+    |-- lib/
+    |-- pages/
+    |   |-- auth/
+    |   |-- dashboard/
+    |   |-- exercises/
+    |   |-- public/
+    |   |-- users/
+    |-- services/
+    |-- test/
+    |-- theme/
+    |-- types/
+    |-- utils/
 ```
-src/
-├── components/          # UI Components tái sử dụng
-│   ├── auth/           # Authentication components
-│   ├── common/         # Generic components (LoadingSpinner, etc.)
-│   ├── exercises/      # Exercise management components
-│   ├── forms/          # Form components (Login, Register)
-│   ├── layout/         # Layout components (Header, Footer)
-│   └── users/          # User management components
-├── pages/              # Page components
-│   ├── auth/           # Login, Register pages
-│   ├── exercises/      # Exercise management pages
-│   ├── users/          # User management pages
-│   └── dashboard/      # Dashboard pages
-├── hooks/              # Custom React hooks
-│   └── queries/        # TanStack Query hooks
-├── services/           # API service functions
-│   ├── api.ts          # Base API client
-│   ├── auth.ts         # Authentication services
-│   ├── users.ts        # User services
-│   └── exercises.ts    # Exercise services
-├── types/              # TypeScript definitions
-├── utils/              # Utility functions
-├── theme/              # Chakra UI theme configuration
-└── App.tsx             # Root component
-```
 
-## 🛠️ Thiết Lập Môi Trường
+## Technology Stack
 
-### Yêu Cầu Hệ Thống
-- **Node.js 20+** (khuyến nghị sử dụng phiên bản LTS)
-- **npm 9+** hoặc **yarn 1.22+**
-- **Git** cho version control
+- React 19
+- TypeScript 5.8
+- Vite 7
+- Chakra UI
+- TanStack Query
+- TanStack Router
+- Monaco Editor
+- React Icons
+- Framer Motion
+- Vitest
+- Testing Library
+- ESLint
 
-### 🔧 Cài Đặt Local Development
+## Local Development
 
-#### 1. Clone Repository
+Requirements:
+
+- Node.js 20 or newer
+- npm
+- A running backend API, usually `http://localhost:5001`
+
+Install dependencies:
+
 ```bash
-git clone https://github.com/longngo192/soa-final-project-frontend
-cd soa-final-project-frontend
-```
-
-#### 2. Cài Đặt Dependencies
-```bash
+cd soa-project-frontend
 npm install
 ```
 
-#### 3. Thiết Lập Environment Variables
-```bash
-# Sao chép file .env mẫu
-cp .env.example .env
+Create the local environment file:
 
-# Chỉnh sửa file .env với cấu hình của bạn
-# Ví dụ:
-VITE_API_URL=http://localhost:5001
-VITE_APP_TITLE=CodeLand.io Dev
-VITE_APP_ENV=development
+```bash
+cp .env.example .env
 ```
 
-#### 4. Chạy Development Server
+Start Vite:
+
 ```bash
 npm run dev
-
-# Ứng dụng sẽ chạy tại: http://localhost:5173
 ```
 
-#### 5. Các Commands Hữu Ích
+Open:
 
-```bash
-# Build cho production
-npm run build
-
-# Preview production build
-npm run preview
-
-# Lint code
-npm run lint
-
-# Run tests
-npm run test
-
-# Run tests trong watch mode
-npm run test:watch
+```text
+http://localhost:5173
 ```
 
-## 🐳 Chạy Bằng Docker
+## Environment Variables
 
-### 🏃‍♂️ Quick Start với Docker
+`.env.example`:
 
-#### 1. Clone và Setup
-```bash
-git clone https://github.com/longngo192/soa-final-project-frontend
-cd codeland-frontend
-
-# Copy environment template
-cp .env.example .env
-# Chỉnh sửa .env với cấu hình của bạn
+```env
+VITE_API_URL=http://localhost:5001
+VITE_APP_TITLE=CodeLand.io
+VITE_APP_ENV=production
+FRONTEND_PORT=3000
+FRONTEND_DOMAIN=localhost
 ```
 
-#### 2. Frontend Only (Kết nối API ngoài)
+For local development, `VITE_API_URL=http://localhost:5001` is correct. The API client appends `/api`, so frontend requests are sent to:
+
+```text
+http://localhost:5001/api
+```
+
+## Available Scripts
+
 ```bash
-# Chỉ chạy frontend, kết nối với API có sẵn
+npm run dev       # Start Vite development server
+npm run build     # Type-check and build production assets
+npm run preview   # Preview the production build locally
+npm run lint      # Run ESLint
+npm run test      # Run Vitest in interactive/watch mode
+npm run test:run  # Run Vitest once
+```
+
+## Routing
+
+Routes are defined in `src/lib/router.tsx`.
+
+Main routes:
+
+```text
+/                         -> redirects to /dashboard
+/auth/login
+/auth/register
+/auth/logout
+/dashboard
+/dashboard/profile
+/dashboard/scores
+/exercises
+/exercises/$exerciseId
+/exercises/management
+/users
+/users/management
+/leaderboard
+```
+
+Layout components:
+
+- `RootLayout`
+- `AuthLayout`
+- `DashboardLayout`
+- `UserLayout`
+
+Page components are lazy-loaded with `React.lazy` and wrapped in `Suspense`.
+
+## API Integration
+
+The service layer lives in `src/services`.
+
+- `api.ts`: base API client, request helpers, JSON response handling, and `ApiError`.
+- `auth.ts`: register, login, logout, current user status.
+- `users.ts`: user list/detail/admin create, profile image upload/read/delete, validation helpers.
+- `exercises.ts`: exercise list/detail/create/update, code validation, local search/filter helpers.
+- `scores.ts`: score create/update/read and user progress calculations.
+
+Query hooks live in `src/hooks/queries` and wrap TanStack Query calls for auth, users, exercises, and scores.
+
+## Authentication
+
+Authentication is managed by `src/contexts/AuthContext.tsx` and service helpers in `src/services/auth.ts`.
+
+Behavior:
+
+- Login/register responses store `auth_token` in `localStorage`.
+- Authenticated requests send `Authorization: Bearer <token>`.
+- Logout removes `auth_token` from `localStorage`.
+- Current user status is loaded from `/api/auth/status`.
+
+## Docker
+
+The frontend has a Docker setup in `docker-compose.frontend.yml`.
+
+Start frontend-only Docker service:
+
+```bash
+cd soa-project-frontend
 docker-compose -f docker-compose.frontend.yml up -d --build
-
-# Truy cập: http://localhost:3000
 ```
 
-## 🎨 Theme & Styling
+Default Docker URL:
 
-### Dark/Light Mode
-- Toggle tự động lưu preference
-- System preference detection
-- Smooth transitions
-
-### Responsive Design
-- Mobile-first approach
-- Breakpoints: sm, md, lg, xl
-- Flexible layouts với Chakra UI
-
-## 📡 API Integration
-
-### Backend API Endpoints
-```typescript
-// Authentication
-POST /auth/login          # Đăng nhập
-POST /auth/register       # Đăng ký
-GET  /auth/status         # Kiểm tra auth status
-GET  /auth/logout         # Đăng xuất
-
-// Users Management (Admin only)
-GET    /users/            # Lấy danh sách users
-GET    /users/:id         # Lấy user theo ID
-POST   /users/            # Tạo user mới
-POST   /users/admin_create # Tạo user với quyền admin
-
-// Exercises Management (Admin only)  
-GET    /exercises/        # Lấy danh sách exercises
-GET    /exercises/:id     # Lấy exercise theo ID
-POST   /exercises/        # Tạo exercise mới
-PUT    /exercises/:id     # Cập nhật exercise
-POST   /exercises/validate_code # Validate code
-
-// Scores
-GET    /scores/           # Lấy danh sách scores
-POST   /scores/           # Tạo score mới
-GET    /scores/user       # Lấy scores của user hiện tại
+```text
+http://localhost:3000
 ```
 
-### API Service Architecture
-```typescript
-// services/api.ts - Base API client
-// services/auth.ts - Authentication services  
-// services/users.ts - User management
-// services/exercises.ts - Exercise management
+The Dockerfile currently runs Vite in host mode inside the container.
 
-// hooks/queries/ - TanStack Query hooks
-// - useAuthQueries.ts
-// - useUserQueries.ts  
-// - useExerciseQueries.ts
+## Testing
+
+Run Vitest in watch mode:
+
+```bash
+npm run test
 ```
 
-**🎉 Happy Coding với CodeLand.io!**
+Run the test suite once:
+
+```bash
+npm run test:run
+```
+
+Test files are located under `src/test`.
+
+## Operational Notes
+
+- Keep `VITE_API_URL` pointed at the backend host without the `/api` suffix. The API client appends `/api` automatically.
+- The backend health check should be available at `http://localhost:5001/api/users/ping`.
+- Do not commit `node_modules`, `.env`, `dist`, or cache folders.
+- `swagger.json` is included for API reference, but the frontend services are the source of truth for how the UI currently calls the backend.
+- The frontend expects JWT auth tokens from the backend and stores them in `localStorage` under `auth_token`.
