@@ -31,7 +31,7 @@ Production-oriented AWS design:
 flowchart LR
     User["User"] --> Frontend["Frontend hosting"]
     Frontend --> ALB["Application Load Balancer"]
-    ALB --> App["Backend compute: ECS/Fargate or EC2 ASG"]
+    ALB --> App["Backend compute: EC2 Auto Scaling Group"]
     App --> DB["PostgreSQL / RDS"]
     App --> S3["S3 profile images"]
     App --> SSM["SSM Parameter Store"]
@@ -69,7 +69,7 @@ Infrastructure:
 
 - AWS CloudFormation
 - VPC, public/private subnets, NAT Gateway, S3 Gateway Endpoint
-- ALB, ECS/Fargate, ECR, CloudWatch Logs
+- ALB, EC2 Launch Template, Auto Scaling Group, AMI Builder
 - S3, CloudFront, SSM Parameter Store, Secrets Manager
 - Bastion host via AWS Systems Manager Session Manager
 
@@ -120,7 +120,7 @@ See [soa-project-backend/README.md](soa-project-backend/README.md) for details.
 
 Path: `soa-project-infra`
 
-The infrastructure folder contains CloudFormation templates. The `final` set is the preferred ECS/Fargate deployment path. The `project1` set includes an extended EC2/ASG and AMI Builder path.
+The infrastructure folder contains a unified CloudFormation template set under `cfn-template`. It covers VPC networking, security groups, SSM parameters, CloudFront/S3 assets, AMI Builder, bastion, and EC2/ASG compute.
 
 See [soa-project-infra/README.md](soa-project-infra/README.md) for details.
 
