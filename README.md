@@ -1,290 +1,137 @@
-# CodeLand.io
+# CodeLand — 3-Tier AWS Platform with CloudFormation
 
-CodeLand.io is an online programming practice platform built as a small SOA-style workspace. It includes a React frontend, a Flask backend, PostgreSQL storage, and AWS CloudFormation infrastructure templates.
+CodeLand is a learning platform (courses, lessons, in-browser code exercises)
+built as a classic 3-tier architecture on AWS. The application is a React
+frontend and a Flask/PostgreSQL API; the infrastructure is defined as eight
+CloudFormation templates covering networking, security groups, parameter and
+secret wiring, static hosting, an EC2 Image Builder AMI pipeline, a bastion
+host, and an ALB + Auto Scaling compute tier.
 
-The platform lets users register, sign in, solve Python coding exercises, validate submissions against test cases, save score history, and track learning progress. Admin users can manage users and exercises.
+The templates were redeployed and verified in `ap-southeast-2` (Sydney) in
+December 2026: network, security groups, parameters, S3/CloudFront, the AMI
+Builder IAM stack, and the bastion host reached `CREATE_COMPLETE`, and a probe
+object served through CloudFront returned HTTP 200.
 
-## Workspace Layout
-
-```text
-D:\project1
-|-- soa-project-frontend/   # React + TypeScript single page app
-|-- soa-project-backend/    # Flask API, PostgreSQL models, tests, Docker dev setup
-|-- soa-project-infra/      # AWS CloudFormation infrastructure templates
-|-- venv/                   # Local virtual environment artifact, not part of the app
-```
-
-## System Architecture
-
-Local development:
+## Architecture
 
 ```mermaid
-flowchart LR
-    Browser["Browser :5173"] --> Frontend["React / Vite"]
-    Frontend --> API["Flask API :5001"]
-    API --> DB["PostgreSQL :5435"]
+flowchart TB
+    User([User]) --> CF[CloudFront]
+    CF --> S3[(S3 static website bucket)]
+    User --> ALB[Application Load Balancer]
+    subgraph VPC[VPC 10.1.0.0/16 · 2 AZs]
+        subgraph PUB[Public subnets 10.1.1.0/24 · 10.1.2.0/24]
+            ALB
+            NAT[NAT Gateway]
+            BAS[Bastion host]
+        end
+        subgraph APP[Private app subnets 10.1.11.0/24 · 10.1.12.0/24]
+            ASG[Auto Scaling Group<br/>EC2 from custom AMI]
+        end
+        subgraph DB[Private DB subnets 10.1.21.0/24 · 10.1.22.0/24]
+            RDS[(RDS PostgreSQL<br/>provisioned separately)]
+        end
+    end
+    ALB --> ASG
+    ASG --> RDS
+    ASG --> NAT
+    BAS -.->|SSM Session Manager| RDS
+    IB[EC2 Image Builder pipeline] -->|builds AMI| ASG
+    SSM[SSM Parameter Store] -.-> ASG
+    SM[Secrets Manager] -.-> ASG
+    S3IMG[(S3 image bucket)] -.-> ASG
 ```
 
-Production-oriented AWS design:
+## Repository layout
 
-```mermaid
-flowchart LR
-    User["User"] --> Frontend["Frontend hosting"]
-    Frontend --> ALB["Application Load Balancer"]
-    ALB --> App["Backend compute: EC2 Auto Scaling Group"]
-    App --> DB["PostgreSQL / RDS"]
-    App --> S3["S3 profile images"]
-    App --> SSM["SSM Parameter Store"]
-    App --> Secrets["Secrets Manager"]
-    Admin["Admin"] --> Bastion["Bastion via SSM Session Manager"]
-    Bastion --> DB
-```
+| Path | Contents |
+| --- | --- |
+| `soa-project-frontend/` | React 19 + TypeScript single-page app |
+| `soa-project-backend/` | Flask API, PostgreSQL models, Docker setup |
+| `soa-project-infra/cfn-template/` | Eight CloudFormation templates (below) |
 
-## Main Technologies
+## Infrastructure templates
 
-Frontend:
+Deploy in numeric order; later stacks import exports from earlier ones.
 
-- React 19
-- TypeScript 5.8
-- Vite 7
-- Chakra UI
-- TanStack Router
-- TanStack Query
-- Monaco Editor
-- Vitest and Testing Library
+| # | Template | Creates |
+| --- | --- | --- |
+| 1 | `1. d-soa-network.yaml` | VPC `10.1.0.0/16`, 6 subnets (public / private-app / private-db across 2 AZs), Internet Gateway, NAT Gateway, S3 gateway VPC endpoint |
+| 2 | `2. d-soa-security-groups.yaml` | Security groups for ALB, EC2 app tier, RDS, and bastion |
+| 3 | `3. d-soa-parameter.yaml` | SSM parameters consumed by the app tier |
+| 4 | `4. d-soa-cf-s3.yaml` | Static website bucket, image bucket, CloudFront distribution, EC2 instance profile |
+| 5.1 | `5. d-soa-ami-builder/5.1 iam-stack.yaml` | IAM roles/profile for Image Builder, its Lambda orchestrator, and Step Functions |
+| 5.2 | `5. d-soa-ami-builder/5.2 pipeline-stack.yaml` | Image Builder component/recipe/infrastructure/distribution/pipeline plus Lambda + Step Functions build monitor |
+| 6 | `6. d-soa-bastion.yaml` | Bastion EC2 in a public subnet, reachable through SSM Session Manager |
+| 7 | `7. d-soa-compute.yaml` | Launch template, ALB, target group, Auto Scaling Group (min 1 / max 2) |
 
-Backend:
+Notes from the verification deploy:
 
-- Python 3.12
-- Flask 3.1
-- Flask-SQLAlchemy and SQLAlchemy
-- PostgreSQL
-- Flask-Migrate / Alembic
-- PyJWT and Flask-Bcrypt
-- Boto3 and Pillow for profile image upload support
-- Pytest
-- Docker Compose for local development
+- The AMI Builder pipeline template imports exports from a stack named exactly
+  `d-soa-ami-builder-iam`, so deploy template 5.1 with that stack name.
+- The pipeline's default `GitRepositoryUrl`/`GitBranchName` parameters point
+  at the original course backend repository. Point them at your own backend
+  repository before starting a build, and check the component's app directory
+  layout matches that repository.
+- Bucket names in template 4 are built from a long prefix plus account ID and
+  region. In long region names such as `ap-southeast-2` the static bucket
+  name exceeds S3's 63-character limit; shorten the prefix (for example
+  `soa-codeland-static-…`) before deploying there.
+- RDS PostgreSQL and its Secrets Manager secret are prerequisites created
+  outside these templates; the parameter template wires their values into SSM
+  for the app tier. Store the database secret as a `SecureString`, not a plain
+  `String`.
+- The target group health check path must match the API prefix
+  (`/api/users/ping`); the template's `/users/ping` leaves targets unhealthy.
 
-Infrastructure:
-
-- AWS CloudFormation
-- VPC, public/private subnets, NAT Gateway, S3 Gateway Endpoint
-- ALB, EC2 Launch Template, Auto Scaling Group, AMI Builder
-- S3, CloudFront, SSM Parameter Store, Secrets Manager
-- Bastion host via AWS Systems Manager Session Manager
-
-## Subprojects
-
-### Frontend
-
-Path: `soa-project-frontend`
-
-The frontend is a React single page application. It defines routes in `src/lib/router.tsx`, API clients in `src/services`, server-state hooks in `src/hooks/queries`, and reusable UI components in `src/components`.
-
-Common routes:
-
-- `/auth/login`
-- `/auth/register`
-- `/dashboard`
-- `/dashboard/profile`
-- `/dashboard/scores`
-- `/exercises`
-- `/exercises/$exerciseId`
-- `/exercises/management`
-- `/users`
-- `/users/management`
-- `/leaderboard`
-
-See [soa-project-frontend/README.md](soa-project-frontend/README.md) for details.
-
-### Backend
-
-Path: `soa-project-backend`
-
-The backend is a Flask API. The app factory in `backend/project/__init__.py` registers these API groups:
-
-- `/api/auth`
-- `/api/users`
-- `/api/exercises`
-- `/api/scores`
-
-Main models live in `backend/project/api/models.py`:
-
-- `User`
-- `Exercise`
-- `Score`
-
-See [soa-project-backend/README.md](soa-project-backend/README.md) for details.
-
-### Infrastructure
-
-Path: `soa-project-infra`
-
-The infrastructure folder contains a unified CloudFormation template set under `cfn-template`. It covers VPC networking, security groups, SSM parameters, CloudFront/S3 assets, AMI Builder, bastion, and EC2/ASG compute.
-
-See [soa-project-infra/README.md](soa-project-infra/README.md) for details.
-
-## Quick Start
-
-### 1. Start Backend And Database
-
-Requirements:
-
-- Docker
-- Docker Compose
+## Deploy
 
 ```bash
-cd soa-project-backend
-docker-compose -f docker-compose-dev.yml up -d --build
+REGION=ap-southeast-2
+TPL=soa-project-infra/cfn-template
+
+aws cloudformation deploy --stack-name soa-network \
+  --template-file "$TPL/1. d-soa-network.yaml" --region $REGION
+
+aws cloudformation deploy --stack-name soa-security-groups \
+  --template-file "$TPL/2. d-soa-security-groups.yaml" --region $REGION \
+  --parameter-overrides VpcId=<vpc-id-from-network-stack>
+
+# ... parameters, cf-s3 (CAPABILITY_NAMED_IAM), then:
+aws cloudformation deploy --stack-name d-soa-ami-builder-iam \
+  --template-file "$TPL/5. d-soa-ami-builder/5.1 iam-stack.yaml" \
+  --region $REGION --capabilities CAPABILITY_NAMED_IAM
 ```
 
-Local backend URLs:
+After the Image Builder pipeline produces an AMI, deploy template 7 with that
+AMI ID to bring up the ALB and Auto Scaling Group, then verify the target
+group reports healthy targets before sending traffic.
 
-- API base URL: `http://localhost:5001/api`
-- Health check: `http://localhost:5001/api/users/ping`
-- PostgreSQL host port: `localhost:5435`
-- PostgreSQL local credentials: `postgres` / `postgres`
+## Application
 
-Important local behavior: `backend/entrypoint.sh` currently runs `recreate_db`, `db stamp head`, and `seed_db` every time the backend container starts. This is useful for demos, but it resets local database data.
+- **Frontend** — React 19, TypeScript, built to static assets and served from
+  S3 behind CloudFront.
+- **Backend** — Flask API under `/api`, PostgreSQL via SQLAlchemy, packaged
+  with Docker. The AMI bakes the backend and its systemd service so Auto
+  Scaling instances boot ready to serve.
+- **Config** — runtime values come from SSM Parameter Store; the database
+  credential comes from Secrets Manager.
 
-### 2. Start Frontend
+## Security notes
 
-Requirements:
+- App instances run only in private subnets; the ALB is the single public
+  entry point for the API, and the bastion is reached through SSM Session
+  Manager rather than open SSH.
+- The code-exercise validation endpoint executes submitted code. Treat it as
+  untrusted-code execution: keep it off the public internet or isolate it in a
+  sandbox before any real deployment, and remove seed/demo accounts and
+  passwords from the repository.
+- GitHub Actions workflows must live in `.github/workflows/` at the repository
+  root to run; the copies under `soa-project-backend/.github/` are inert
+  until moved.
 
-- Node.js 20 or newer
-- npm
+## Teardown
 
-```bash
-cd soa-project-frontend
-npm install
-cp .env.example .env
-npm run dev
-```
-
-The frontend runs at:
-
-```text
-http://localhost:5173
-```
-
-The default `.env.example` points `VITE_API_URL` to `http://localhost:5001`.
-
-## Common Commands
-
-Backend:
-
-```bash
-cd soa-project-backend
-
-docker-compose -f docker-compose-dev.yml up -d --build
-docker-compose -f docker-compose-dev.yml ps
-docker-compose -f docker-compose-dev.yml logs -f backend
-docker-compose -f docker-compose-dev.yml down
-docker-compose -f docker-compose-dev.yml down -v
-```
-
-Frontend:
-
-```bash
-cd soa-project-frontend
-
-npm run dev
-npm run build
-npm run preview
-npm run lint
-npm run test
-npm run test:run
-```
-
-## Tests
-
-Backend tests:
-
-```bash
-cd soa-project-backend
-docker-compose -f docker-compose-dev.yml exec backend python manage.py run_tests
-```
-
-Frontend tests:
-
-```bash
-cd soa-project-frontend
-npm run test:run
-```
-
-## Seed Accounts
-
-`python manage.py seed_db` creates sample users and exercises.
-
-Sample user:
-
-- Username: `longns`
-- Email: `longmentor@cloudmentorpro.com`
-- Password: `verysecure`
-
-Sample admin:
-
-- Username: `admnin1`
-- Email: `admin1@a.c`
-- Password: `123456`
-
-## API Summary
-
-All backend endpoints are prefixed with `/api`.
-
-Auth:
-
-```text
-POST /api/auth/register
-POST /api/auth/login
-GET  /api/auth/logout
-GET  /api/auth/status
-```
-
-Users:
-
-```text
-GET    /api/users/ping
-GET    /api/users/
-GET    /api/users/<user_id>
-POST   /api/users/
-POST   /api/users/admin_create
-POST   /api/users/<user_id>/profile-image
-GET    /api/users/<user_id>/profile-image
-DELETE /api/users/<user_id>/profile-image
-```
-
-Exercises:
-
-```text
-GET  /api/exercises/ping
-GET  /api/exercises/
-GET  /api/exercises/<exercise_id>
-POST /api/exercises/validate_code
-POST /api/exercises/
-PUT  /api/exercises/<exercise_id>
-```
-
-Scores:
-
-```text
-GET  /api/scores/ping
-GET  /api/scores/
-GET  /api/scores/user
-GET  /api/scores/user/<score_id>
-POST /api/scores/
-PUT  /api/scores/<exercise_id>
-```
-
-Authenticated endpoints expect:
-
-```http
-Authorization: Bearer <auth_token>
-```
-
-## Current Implementation Notes
-
-- The backend code validation endpoint uses Python `exec` and `eval` against user-submitted code. Do not expose this to untrusted public traffic without a real sandbox, time limits, resource limits, and process isolation.
-- The backend dev entrypoint resets the local database on container startup.
-- Root-level `venv/`, frontend `node_modules/`, `.env` files, build output, and cache folders should not be committed.
-- Some older README files previously had encoding issues; this workspace now uses English ASCII-safe README content.
+Delete stacks in reverse order (compute → bastion → pipeline → IAM → cf-s3 →
+parameters → security groups → network), emptying the S3 buckets first. The
+NAT Gateway bills hourly until the network stack is deleted.
